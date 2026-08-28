@@ -49,7 +49,8 @@ As falhas reproduzíveis foram corrigidas. A chave foi movida para o servidor, o
 | `npm audit --omit=dev` | 0 vulnerabilidades conhecidas |
 | Bundle de entrada | Maior arquivo inicial: 194,45 kB; código principal: 146,64 kB |
 | Chave no código cliente | Nenhuma referência a `GEMINI_API_KEY` em `src/` ou no bundle |
-| Smoke test HTTP (desenvolvimento/produção) | Página e health check `200`; chave ausente `503`; origem indevida `403`; API desconhecida `404`; CSP presente em produção |
+| Smoke test HTTP local (desenvolvimento/produção) | Página e health check `200`; chave ausente `503`; origem indevida `403`; JSON inválido `400`; API desconhecida `404`; CSP presente em produção |
+| Preview Vercel | `READY`; página e health check `200`; 2 funções Node; chave ausente `503`; origem indevida `403`; CSP presente; nenhum erro/fatal no runtime |
 
 Antes da correção, o arquivo JavaScript principal tinha 2.314,09 kB (680,66 kB gzip). Depois da separação, as bibliotecas de documento/exportação são baixadas somente quando usadas; o conjunto inicial foi dividido em módulos menores, cujo maior arquivo tem 194,45 kB.
 
