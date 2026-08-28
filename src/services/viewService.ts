@@ -15,15 +15,30 @@ export const DEFAULT_VIEW_PREFS: ViewPreferences = {
 };
 
 export const viewService = {
-  savePreferences(prefs: ViewPreferences): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+  savePreferences(prefs: ViewPreferences): boolean {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+      return true;
+    } catch {
+      return false;
+    }
   },
 
   loadPreferences(): ViewPreferences {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return DEFAULT_VIEW_PREFS;
     try {
-      return { ...DEFAULT_VIEW_PREFS, ...JSON.parse(saved) };
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return DEFAULT_VIEW_PREFS;
+      const parsed: unknown = JSON.parse(saved);
+      if (!parsed || typeof parsed !== 'object') return DEFAULT_VIEW_PREFS;
+      const candidate = parsed as Partial<ViewPreferences>;
+      return {
+        density: ['compact', 'comfortable', 'reading'].includes(candidate.density ?? '')
+          ? candidate.density as DensityMode
+          : DEFAULT_VIEW_PREFS.density,
+        navigationMode: ['guided', 'panel'].includes(candidate.navigationMode ?? '')
+          ? candidate.navigationMode as NavigationMode
+          : DEFAULT_VIEW_PREFS.navigationMode,
+      };
     } catch {
       return DEFAULT_VIEW_PREFS;
     }

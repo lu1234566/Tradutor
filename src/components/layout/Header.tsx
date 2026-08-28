@@ -1,9 +1,7 @@
 import React from "react";
 import { 
   BookOpenText, 
-  Settings, 
   Trash2, 
-  Save, 
   FolderOpen, 
   Share2,
   Layout,
@@ -12,16 +10,11 @@ import {
   BookOpen
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { ViewPreferences, NavigationMode, DensityMode } from "@/src/services/viewService";
+import type {ViewPreferences, NavigationMode, DensityMode} from "@/src/services/viewService";
 import { cn } from "@/src/utils";
-import { TranslationSettings } from "@/src/services/geminiService";
 
 interface HeaderProps {
-  settings: TranslationSettings;
-  onSettingsChange: (key: string, value: any) => void;
-  onResetSettings: () => void;
   onClear: () => void;
-  onSave: () => void;
   onExport: () => void;
   onOpenProjects: () => void;
   viewPrefs: ViewPreferences;
@@ -29,17 +22,22 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  settings,
-  onSettingsChange,
-  onResetSettings,
   onClear,
-  onSave,
   onExport,
   onOpenProjects,
   viewPrefs,
   onUpdateViewPrefs
 }) => {
   const [isViewMenuOpen, setIsViewMenuOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isViewMenuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsViewMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isViewMenuOpen]);
 
   const densityOptions: { id: DensityMode; label: string; icon: React.ReactNode }[] = [
     { id: 'compact', label: 'Compacto', icon: <Minimize2 className="h-4 w-4" /> },
@@ -62,7 +60,7 @@ export const Header: React.FC<HeaderProps> = ({
           <motion.div 
             whileHover={{ rotate: 5, scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-900 text-white shadow-premium cursor-pointer"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-900 text-white shadow-premium"
           >
             <BookOpenText className="h-6 w-6" />
           </motion.div>
@@ -84,7 +82,10 @@ export const Header: React.FC<HeaderProps> = ({
           {/* View Preferences Toggle */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setIsViewMenuOpen(!isViewMenuOpen)}
+              aria-expanded={isViewMenuOpen}
+              aria-haspopup="menu"
               className={cn(
                 "flex items-center gap-2.5 px-4 py-2.5 rounded-xl transition-all text-[11px] font-bold uppercase tracking-wider",
                 isViewMenuOpen ? "bg-brand-100 text-brand-900" : "text-slate-500 hover:bg-slate-50"
@@ -97,8 +98,10 @@ export const Header: React.FC<HeaderProps> = ({
             <AnimatePresence>
               {isViewMenuOpen && (
                 <>
-                  <div className="fixed inset-0 z-10" onClick={() => setIsViewMenuOpen(false)} />
+                  <div className="fixed inset-0 z-10" onClick={() => setIsViewMenuOpen(false)} aria-hidden="true" />
                   <motion.div
+                    role="menu"
+                    aria-label="Preferências de visualização"
                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
@@ -111,8 +114,10 @@ export const Header: React.FC<HeaderProps> = ({
                         <div className="grid grid-cols-3 gap-2">
                           {densityOptions.map((opt) => (
                             <button
+                              type="button"
                               key={opt.id}
                               onClick={() => onUpdateViewPrefs({ density: opt.id })}
+                              aria-pressed={viewPrefs.density === opt.id}
                               className={cn(
                                 "flex flex-col items-center gap-2 p-2 rounded-xl border transition-all",
                                 viewPrefs.density === opt.id 
@@ -133,8 +138,10 @@ export const Header: React.FC<HeaderProps> = ({
                         <div className="grid grid-cols-2 gap-2">
                           {navOptions.map((opt) => (
                             <button
+                              type="button"
                               key={opt.id}
                               onClick={() => onUpdateViewPrefs({ navigationMode: opt.id })}
+                              aria-pressed={viewPrefs.navigationMode === opt.id}
                               className={cn(
                                 "flex items-center justify-center gap-2 p-2 rounded-xl border transition-all",
                                 viewPrefs.navigationMode === opt.id 
@@ -159,21 +166,27 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={onOpenProjects}
+              aria-label="Abrir projetos"
               className="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-xl transition-all"
               title="Projetos"
             >
               <FolderOpen className="h-5 w-5" />
             </button>
             <button
+              type="button"
               onClick={onExport}
+              aria-label="Exportar trabalho atual"
               className="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-xl transition-all"
               title="Exportar"
             >
               <Share2 className="h-5 w-5" />
             </button>
             <button
+              type="button"
               onClick={onClear}
+              aria-label="Limpar área de trabalho"
               className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
               title="Limpar"
             >

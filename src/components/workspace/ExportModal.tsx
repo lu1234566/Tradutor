@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, {useEffect, useId, useState} from "react";
 import { 
   Download, 
   Copy, 
@@ -6,17 +6,17 @@ import {
   CheckCircle2, 
   X, 
   Layout, 
-  Settings, 
-  MessageSquare, 
   Info, 
   Check,
   FileCode,
   ArrowRightLeft
 } from "lucide-react";
 import { cn } from "@/src/utils";
-import { Project, TranslationEntry } from "@/src/services/storageService";
-import { exportService, ExportOptions, DEFAULT_EXPORT_OPTIONS } from "@/src/services/exportService";
-import { ViewPreferences, viewService } from "@/src/services/viewService";
+import type {Project, TranslationEntry} from "@/src/services/storageService";
+import {exportService, DEFAULT_EXPORT_OPTIONS} from "@/src/services/exportService";
+import type {ExportOptions} from "@/src/services/exportService";
+import {viewService} from "@/src/services/viewService";
+import type {ViewPreferences} from "@/src/services/viewService";
 
 interface ExportModalProps {
   entry: TranslationEntry | null;
@@ -41,6 +41,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [options, setOptions] = useState<ExportOptions>(DEFAULT_EXPORT_OPTIONS);
   const [isExporting, setIsExporting] = useState(false);
   const [exportType, setExportType] = useState<"entry" | "project">(allProjectEntries ? "project" : "entry");
+  const titleId = useId();
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !isExporting) onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isExporting, onClose]);
 
   const handleExport = async (format: ExportOptions['format']) => {
     if (!entry && !allProjectEntries) {
@@ -70,16 +79,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
   };
 
-  const toggleOption = (key: keyof ExportOptions) => {
+  const toggleOption = (key: Exclude<keyof ExportOptions, "format">) => {
     setOptions(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !isExporting) onClose();
+      }}
+    >
       <div className={cn(
         "bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300",
         densityClasses.card
-      )}>
+      )} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={isExporting}>
         {/* Header */}
         <div className={cn(
           "border-b border-slate-100 flex items-center justify-between bg-slate-50/50",
@@ -93,12 +107,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <Download className={viewPrefs.density === 'compact' ? 'h-4 w-4' : 'h-5 w-5'} />
             </div>
             <div>
-              <h3 className={cn("font-serif font-bold text-slate-800", viewPrefs.density === 'compact' ? 'text-base' : 'text-lg')}>Exportar Trabalho</h3>
+              <h3 id={titleId} className={cn("font-serif font-bold text-slate-800", viewPrefs.density === 'compact' ? 'text-base' : 'text-lg')}>Exportar Trabalho</h3>
               <p className="text-[10px] text-slate-500">Escolha o formato e o que incluir</p>
             </div>
           </div>
           <button 
+            type="button"
             onClick={onClose}
+            disabled={isExporting}
+            aria-label="Fechar exportação"
             className="p-2 hover:bg-slate-200 rounded-full transition-colors text-slate-400"
           >
             <X className="h-5 w-5" />
@@ -112,7 +129,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <label className={cn("font-bold text-slate-400 uppercase tracking-widest", densityClasses.label)}>Escopo da Exportação</label>
               <div className="grid grid-cols-2 gap-2">
                 <button 
+                  type="button"
                   onClick={() => setExportType("entry")}
+                  aria-pressed={exportType === "entry"}
                   className={cn(
                     "flex items-center justify-center gap-2 rounded-xl border font-bold transition-all",
                     viewPrefs.density === 'compact' ? 'p-2 text-xs' : 'p-3 text-sm',
@@ -123,7 +142,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   Entrada Atual
                 </button>
                 <button 
+                  type="button"
                   onClick={() => setExportType("project")}
+                  aria-pressed={exportType === "project"}
                   className={cn(
                     "flex items-center justify-center gap-2 rounded-xl border font-bold transition-all",
                     viewPrefs.density === 'compact' ? 'p-2 text-xs' : 'p-3 text-sm',
@@ -193,6 +214,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <label className={cn("font-bold text-slate-400 uppercase tracking-widest", densityClasses.label)}>Formato de Saída</label>
             <div className="grid grid-cols-1 gap-2">
               <button 
+                type="button"
                 onClick={() => handleExport('clipboard')}
                 disabled={isExporting}
                 className={cn(
@@ -216,6 +238,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </button>
 
               <button 
+                type="button"
                 onClick={() => handleExport('docx')}
                 disabled={isExporting}
                 className={cn(
@@ -239,6 +262,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </button>
 
               <button 
+                type="button"
                 onClick={() => handleExport('pdf')}
                 disabled={isExporting}
                 className={cn(
@@ -262,6 +286,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </button>
 
               <button 
+                type="button"
                 onClick={() => handleExport('txt')}
                 disabled={isExporting}
                 className={cn(
@@ -286,6 +311,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
               {exportType === "entry" && (
                 <button 
+                  type="button"
                   onClick={() => handleExport('comparison')}
                   disabled={isExporting}
                   className={cn(
@@ -301,8 +327,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       <ArrowRightLeft className={viewPrefs.density === 'compact' ? 'h-4 w-4' : 'h-5 w-5'} />
                     </div>
                     <div className="text-left">
-                      <p className={cn("font-bold text-brand-800", viewPrefs.density === 'compact' ? 'text-xs' : 'text-sm')}>Exportar Comparativo</p>
-                      <p className="text-[10px] text-brand-600/70">Original e Tradução lado a lado</p>
+                      <p className={cn("font-bold text-brand-800", viewPrefs.density === 'compact' ? 'text-xs' : 'text-sm')}>Comparativo em PDF</p>
+                      <p className="text-[10px] text-brand-600/70">Original e tradução em colunas pareadas</p>
                     </div>
                   </div>
                   <Download className="h-5 w-5 text-brand-300 group-hover:text-brand-600 transition-colors" />
@@ -326,7 +352,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
 const OptionToggle = ({ label, active, onClick, density }: { label: string, active: boolean, onClick: () => void, density: ViewPreferences['density'] }) => (
   <button 
+    type="button"
     onClick={onClick}
+    aria-pressed={active}
     className={cn(
       "flex items-center justify-between px-3 py-2 rounded-xl border font-bold transition-all",
       density === 'compact' ? 'text-[10px]' : 'text-[11px]',

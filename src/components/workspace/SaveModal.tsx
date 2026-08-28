@@ -1,11 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, {useEffect, useId, useState} from "react";
 import { 
   Save, 
-  FolderPlus, 
   Plus, 
   CheckCircle2, 
   X,
-  ChevronRight,
   BookOpen,
   Tag
 } from "lucide-react";
@@ -28,24 +26,47 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
   const [status, setStatus] = useState<EntryStatus>("Rascunho");
   const [showNewProjectForm, setShowNewProjectForm] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const dialogTitleId = useId();
+  const entryTitleId = useId();
+  const projectId = useId();
+  const newProjectId = useId();
 
   useEffect(() => {
-    const list = storageService.listProjects();
-    setProjects(list);
-    if (list.length > 0) {
-      setSelectedProjectId(list[0].id);
-    } else {
-      setShowNewProjectForm(true);
+    try {
+      const list = storageService.listProjects();
+      setProjects(list);
+      const firstProject = list[0];
+      if (firstProject) {
+        setSelectedProjectId(firstProject.id);
+      } else {
+        setShowNewProjectForm(true);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Não foi possível carregar os projetos.");
     }
   }, []);
 
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
   const handleCreateProject = () => {
     if (newProjectName.trim()) {
-      const project = storageService.createProject({ name: newProjectName });
-      setProjects(storageService.listProjects());
-      setSelectedProjectId(project.id);
-      setNewProjectName("");
-      setShowNewProjectForm(false);
+      try {
+        const project = storageService.createProject({ name: newProjectName });
+        setProjects(storageService.listProjects());
+        setSelectedProjectId(project.id);
+        setNewProjectName("");
+        setShowNewProjectForm(false);
+        setError(null);
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "Não foi possível criar o projeto.");
+      }
     }
   };
 
@@ -57,11 +78,16 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <div className={cn(
         "bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300",
         densityClasses.card
-      )}>
+      )} role="dialog" aria-modal="true" aria-labelledby={dialogTitleId}>
         <div className={cn(
           "border-b border-slate-100 flex items-center justify-between",
           viewPrefs.density === 'compact' ? 'p-4' : 'p-6'
@@ -74,11 +100,11 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
               <Save className={viewPrefs.density === 'compact' ? 'h-4 w-4' : 'h-5 w-5'} />
             </div>
             <div>
-              <h2 className={cn("font-serif font-bold text-slate-800", viewPrefs.density === 'compact' ? 'text-base' : 'text-lg')}>Salvar Tradução</h2>
+              <h2 id={dialogTitleId} className={cn("font-serif font-bold text-slate-800", viewPrefs.density === 'compact' ? 'text-base' : 'text-lg')}>Salvar Tradução</h2>
               <p className="text-[10px] text-slate-500">Organize seu trabalho em um projeto</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-400">
+          <button type="button" onClick={onClose} aria-label="Fechar salvamento" className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-400">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -86,12 +112,14 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
         <form onSubmit={handleSubmit} className={cn("space-y-6", viewPrefs.density === 'compact' ? 'p-4' : 'p-6')}>
           {/* Title */}
           <div className="space-y-2">
-            <label className={cn("font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2", densityClasses.label)}>
+            <label htmlFor={entryTitleId} className={cn("font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2", densityClasses.label)}>
               <Tag className="h-3 w-3" />
               Título da Entrada
             </label>
             <input 
+              id={entryTitleId}
               type="text" 
+              maxLength={160}
               placeholder="Ex: Abertura do Capítulo 1"
               autoFocus
               value={title}
@@ -106,7 +134,7 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
 
           {/* Project Selection */}
           <div className="space-y-2">
-            <label className={cn("font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2", densityClasses.label)}>
+            <label htmlFor={showNewProjectForm ? newProjectId : projectId} className={cn("font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2", densityClasses.label)}>
               <BookOpen className="h-3 w-3" />
               Projeto Destino
             </label>
@@ -114,7 +142,9 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
             {showNewProjectForm ? (
               <div className="flex gap-2 animate-in slide-in-from-top-2">
                 <input 
+                  id={newProjectId}
                   type="text" 
+                  maxLength={120}
                   placeholder="Nome do novo projeto"
                   value={newProjectName}
                   onChange={(e) => setNewProjectName(e.target.value)}
@@ -149,6 +179,7 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
             ) : (
               <div className="space-y-2">
                 <select 
+                  id={projectId}
                   value={selectedProjectId}
                   onChange={(e) => setSelectedProjectId(e.target.value)}
                   className={cn(
@@ -173,12 +204,14 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
             )}
           </div>
 
+          {error && <p role="alert" className="p-3 rounded-xl border border-red-100 bg-red-50 text-xs text-red-700">{error}</p>}
+
           {/* Status */}
-          <div className="space-y-2">
-            <label className={cn("font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2", densityClasses.label)}>
+          <fieldset className="space-y-2">
+            <legend className={cn("font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2", densityClasses.label)}>
               <CheckCircle2 className="h-3 w-3" />
               Status do Trabalho
-            </label>
+            </legend>
             <div className="flex gap-2">
               {(["Rascunho", "Revisado", "Final"] as EntryStatus[]).map((s) => (
                 <button
@@ -196,7 +229,7 @@ export const SaveModal: React.FC<SaveModalProps> = ({ onSave, onClose, defaultTi
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           <div className={cn("flex gap-3", viewPrefs.density === 'compact' ? 'pt-2' : 'pt-4')}>
             <button 

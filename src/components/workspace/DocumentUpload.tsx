@@ -1,10 +1,9 @@
-import React, { useState, useRef } from "react";
+import React, {useId, useRef, useState} from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   FileUp, 
   FileText, 
   X, 
-  CheckCircle2, 
   AlertCircle, 
   Loader2, 
   FileCheck,
@@ -18,7 +17,6 @@ import {
   processUploadedDocument, 
   formatFileSize,
   validatePdfLimits,
-  DocumentMetadata,
   ProcessingResult
 } from "@/src/services/documentService";
 
@@ -46,8 +44,11 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
   const [processingMessage, setProcessingMessage] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const operationRef = useRef(0);
+  const inputId = useId();
 
   const handleFile = async (file: File) => {
+    const operation = ++operationRef.current;
     const validation = validateUploadedFile(file);
     if (!validation.valid) {
       setError(validation.error || "Erro ao validar arquivo.");
@@ -55,17 +56,16 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
       return;
     }
 
-    setStatus('loading');
+    setStatus('processing');
     setError(null);
     setResult(null);
     setProcessingMessage("Iniciando processamento...");
 
     try {
-      // Small delay to show loading state for better UX
-      const startTime = Date.now();
-      
-      setStatus('processing');
-      const processingResult = await processUploadedDocument(file, (msg) => setProcessingMessage(msg));
+      const processingResult = await processUploadedDocument(file, (msg) => {
+        if (operation === operationRef.current) setProcessingMessage(msg);
+      });
+      if (operation !== operationRef.current) return;
       
       // Validação adicional de limites pós-extração (páginas)
       const limitValidation = validatePdfLimits(processingResult.metadata);
@@ -75,22 +75,12 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
         return;
       }
       
-      const endTime = Date.now();
-      const elapsed = endTime - startTime;
-      if (elapsed < 800) {
-        await new Promise(resolve => setTimeout(resolve, 800 - elapsed));
-      }
-
       setResult(processingResult);
       setStatus('success');
-      
-      // Automatically go to configuration after a brief success message
-      setTimeout(() => {
-        onExtractionComplete(processingResult);
-      }, 1500);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      if (operation !== operationRef.current) return;
       console.error("Processing error:", err);
-      setError(err.message || "Falha ao processar documento.");
+      setError(err instanceof Error ? err.message : "Falha ao processar documento.");
       setStatus('error');
     }
   };
@@ -117,6 +107,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
   };
 
   const reset = () => {
+    operationRef.current += 1;
     setStatus('idle');
     setError(null);
     setResult(null);
@@ -134,7 +125,8 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
     <div className={cn("w-full", className)}>
       <AnimatePresence mode="wait">
         {status === 'idle' ? (
-          <motion.div
+          <motion.label
+            htmlFor={inputId}
             key="idle"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -142,7 +134,6 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
             onDragOver={onDragOver}
             onDragLeave={onDragLeave}
             onDrop={onDrop}
-            onClick={() => fileInputRef.current?.click()}
             className={cn(
               "relative group cursor-pointer border-2 border-dashed rounded-[2.5rem] transition-all duration-500 flex flex-col items-center justify-center text-center gap-6 paper-texture",
               isDragging 
@@ -152,11 +143,12 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
             )}
           >
             <input 
+              id={inputId}
               type="file" 
               ref={fileInputRef}
               onChange={onFileChange}
               accept=".pdf,.txt,.docx,.md"
-              className="hidden"
+              className="sr-only"
             />
             
             <div className={cn(
@@ -180,7 +172,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
             <div className={cn("font-bold text-slate-300 text-[10px] uppercase tracking-[0.2em]", densityClasses.label)}>
               Limite de 20MB
             </div>
-          </motion.div>
+          </motion.label>
         ) : (
           <motion.div
             key="status"
@@ -218,7 +210,9 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
                     {result?.metadata.name || fileInputRef.current?.files?.[0]?.name || "Processando arquivo..."}
                   </h4>
                   <button 
+                    type="button"
                     onClick={reset}
+                    aria-label="Remover arquivo"
                     className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 transition-colors"
                   >
                     <X className={densityClasses.icon} />
@@ -277,6 +271,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
 
                 <div className="flex flex-col sm:flex-row gap-3">
                   <button
+                    type="button"
                     onClick={confirmUseText}
                     className={cn(
                       "flex-1 flex items-center justify-center gap-2 bg-brand-600 text-white rounded-xl font-bold hover:bg-brand-700 transition-all shadow-lg shadow-brand-100",
@@ -287,6 +282,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
                     <ArrowRight className={viewPrefs.density === 'compact' ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
                   </button>
                   <button
+                    type="button"
                     onClick={reset}
                     className={cn(
                       "bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-all flex items-center justify-center gap-2",
@@ -303,6 +299,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({
             {status === 'error' && (
               <div className="mt-4">
                 <button
+                  type="button"
                   onClick={reset}
                   className="w-full py-2 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-200 transition-all flex items-center justify-center gap-2"
                 >
