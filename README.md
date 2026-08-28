@@ -6,7 +6,7 @@ A integração com Gemini passa por código server-side: Express na execução l
 
 ## Requisitos
 
-- Node.js 22.18 ou superior, dentro da linha 22 LTS
+- Node.js 24 LTS (o deployment Vercel do projeto já usa a linha 24)
 - Uma chave da [Gemini API](https://ai.google.dev/gemini-api/docs/api-key)
 
 ## Executar localmente
