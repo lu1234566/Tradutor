@@ -64,7 +64,8 @@ export const MAX_FILE_SIZE = 20 * 1024 * 1024;
 export const MAX_PAGES = 150;
 export const MAX_TEXT_LENGTH = 500_000;
 const MAX_OCR_PAGES = 10;
-const MAX_CANVAS_PIXELS = 12_000_000;
+const MAX_CANVAS_PIXELS = 4_000_000;
+const MAX_OCR_BASE64_LENGTH = 3_500_000;
 
 export function validatePdfLimits(metadata: DocumentMetadata): {valid: boolean; error?: string} {
   if (metadata.size > MAX_FILE_SIZE) {
@@ -396,12 +397,19 @@ async function renderPageToImage(page: PdfPageLike): Promise<string> {
 
   canvas.width = Math.max(1, Math.floor(viewport.width));
   canvas.height = Math.max(1, Math.floor(viewport.height));
-  await page.render({canvasContext: context, viewport, canvas}).promise;
-  const encoded = canvas.toDataURL("image/jpeg", 0.82).split(",")[1];
-  canvas.width = 1;
-  canvas.height = 1;
-  if (!encoded) throw new DocumentProcessingError("Não foi possível converter a página para OCR.");
-  return encoded;
+  try {
+    await page.render({canvasContext: context, viewport, canvas}).promise;
+    for (const quality of [0.78, 0.64, 0.5, 0.4]) {
+      const encoded = canvas.toDataURL("image/jpeg", quality).split(",")[1];
+      if (encoded && encoded.length <= MAX_OCR_BASE64_LENGTH) return encoded;
+    }
+    throw new DocumentProcessingError(
+      "A imagem desta página ficou grande demais para o OCR. Reduza a resolução do PDF ou processe a página separadamente.",
+    );
+  } finally {
+    canvas.width = 1;
+    canvas.height = 1;
+  }
 }
 
 function findSplitIndex(text: string, chunkSize: number): number {

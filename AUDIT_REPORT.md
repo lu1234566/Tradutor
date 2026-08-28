@@ -1,19 +1,19 @@
 # Relatório de auditoria técnica
 
 Data: 28 de agosto de 2026  
-Escopo: código-fonte, integração Gemini, dependências, persistência, importação de documentos, tradução em blocos, exportação, UX, acessibilidade, build e execução.
+Escopo: código-fonte, integração Gemini, dependências, persistência, importação de documentos, tradução em blocos, exportação, UX, acessibilidade, build, execução e deployment Vercel.
 
 ## Resumo executivo
 
 A versão auditada expunha `GEMINI_API_KEY` no bundle do navegador, possuía 28 vulnerabilidades de produção (`npm audit`: 1 crítica, 11 altas, 10 moderadas e 6 baixas) e alterava o significado do texto traduzido por meio de substituições globais. Havia ainda perda potencial de dados, IDs inválidos ao duplicar entradas, um modal que podia quebrar em runtime, estado obsoleto no gerenciador de projetos e importações pesadas no carregamento inicial.
 
-As falhas reproduzíveis foram corrigidas. A chave foi movida para o servidor, o SDK vulnerável foi removido, as dependências foram atualizadas, a persistência ganhou migração e recuperação, e os fluxos de edição/importação/exportação foram reestruturados. O resultado final passa pela checagem TypeScript estrita, por 13 testes automatizados, pelo build de produção e por `npm audit` sem vulnerabilidades conhecidas.
+As falhas reproduzíveis foram corrigidas. A chave foi movida para o servidor, o SDK vulnerável foi removido, as dependências foram atualizadas, a persistência ganhou migração e recuperação, e os fluxos de edição/importação/exportação foram reestruturados. O resultado final passa pela checagem TypeScript estrita, por 19 testes automatizados, pelo build de produção e por `npm audit` sem vulnerabilidades conhecidas.
 
 ## Achados e correções
 
 | Severidade | Achado | Correção aplicada | Estado |
 | --- | --- | --- | --- |
-| Crítica | Chave Gemini definida pelo Vite e recuperável no JavaScript público | Proxy Express em `/api/gemini`; segredo somente no servidor; SDK removido do cliente | Corrigido |
+| Crítica | Chave Gemini definida pelo Vite e recuperável no JavaScript público | Núcleo de API server-side; Express local/runtime Node e funções Vercel em `/api`; SDK removido do cliente | Corrigido |
 | Crítica | Pós-processamento trocava significado, gênero e termos técnicos (`necropsia`, `boxeador`, `chocada` etc.) | Remoção completa das regex; preferências válidas viraram orientação contextual do prompt | Corrigido |
 | Alta | Prompt impunha suspense brasileiro e narradora feminina a todos os idiomas e gêneros | Prompt multilíngue baseado nas opções reais; preservação explícita de fatos, gênero, voz e ambiguidade | Corrigido |
 | Alta | 28 vulnerabilidades de produção, incluindo cadeia do SDK Gemini, PDF/DOCX e exportação | Atualização/remoção de pacotes e overrides pontuais; auditoria final zerada | Corrigido |
@@ -22,6 +22,7 @@ As falhas reproduzíveis foram corrigidas. A chave foi movida para o servidor, o
 | Alta | Projetos e entradas eram gravados separadamente, permitindo contagens e timestamps inconsistentes | Estado único versionado, operações atômicas e contagens recalculadas | Corrigido |
 | Alta | Tradução anterior era apagada antes da chamada; falha causava perda visual | Resultado anterior permanece até haver nova resposta válida; falhas parciais são marcadas | Corrigido |
 | Alta | Modal de confirmação exigia `viewPrefs`, mas o `App` não passava a propriedade | Tipos React instalados, TypeScript estrito e propriedade fornecida | Corrigido |
+| Alta | O primeiro preview Vercel publicava apenas `dist/`; `/api/health` retornava `404` e o proxy Express não fazia parte do deployment Vite | Funções nativas em `api/`, configuração de duração/cabeçalhos e limite de payload compatível com a plataforma | Corrigido |
 | Média | Idioma inicial `pt-BR` não correspondia aos valores dos `<option>` | Códigos canônicos e migração dos rótulos antigos | Corrigido |
 | Média | Resultado não era editável apesar do campo `manuallyEdited` | Editor de tradução habilitado e alteração manual persistida/exportada | Corrigido |
 | Média | Tradução, chat e título tinham salvamento semiautomático inconsistente com “alterações não salvas” | Modelo único de salvamento explícito com todos os campos | Corrigido |
@@ -32,7 +33,7 @@ As falhas reproduzíveis foram corrigidas. A chave foi movida para o servidor, o
 | Média | DOCX/PDF/PDF.js eram carregados no bundle inicial | Imports dinâmicos e modal de exportação lazy | Corrigido |
 | Média | Exportação ignorava chat em DOCX/PDF e comparativo PDF usava uma única linha gigante | Chat incluído em todos os formatos; PDF comparativo paginado por parágrafos | Corrigido |
 | Média | Gerenciador usava seleção obsoleta após criar/excluir e tinha controles sem ação | Sincronização determinística, exportação de projeto e duplicação funcionais | Corrigido |
-| Média | Endpoint público não tinha limites básicos | Validação de origem/payload, limite de 12 MB, rate limit, timeout, retries e cabeçalhos de segurança | Corrigido |
+| Média | Endpoint público não tinha limites básicos | Validação de origem/payload, limite JSON de 4 MB, rate limit, timeout, retries e cabeçalhos de segurança | Corrigido |
 | Baixa | Labels não estavam associados; diálogos não tinham semântica/escape; botão genérico podia submeter formulário | IDs/labels, papéis ARIA, Escape, foco inicial e `type="button"` padrão | Corrigido |
 | Baixa | Fontes Google eram requisitadas em duplicidade | Remoção da dependência externa e uso de fontes do sistema | Corrigido |
 | Baixa | Links vazios e rodapé duplicado | Rodapé único, sem links fictícios, com aviso de processamento de dados | Corrigido |
@@ -42,7 +43,7 @@ As falhas reproduzíveis foram corrigidas. A chave foi movida para o servidor, o
 | Verificação | Resultado |
 | --- | --- |
 | TypeScript estrito (`tsc --noEmit`) | Aprovado, zero erros |
-| Testes (`node --import tsx --test`) | 13 aprovados, 0 falhas |
+| Testes (`node --import tsx --test`) | 19 aprovados, 0 falhas |
 | Build Vite de produção | Aprovado |
 | `npm audit` completo | 0 vulnerabilidades conhecidas |
 | `npm audit --omit=dev` | 0 vulnerabilidades conhecidas |
@@ -67,3 +68,5 @@ Antes da correção, o arquivo JavaScript principal tinha 2.314,09 kB (680,66 kB
 - [Google — segurança de chaves da Gemini API](https://ai.google.dev/gemini-api/docs/api-key)
 - [Google AI Studio — aplicações full-stack](https://ai.google.dev/gemini-api/docs/aistudio-fullstack)
 - [Google — modelos Gemini](https://ai.google.dev/gemini-api/docs/models)
+- [Vercel — funções em projetos Vite](https://vercel.com/docs/frameworks/frontend/vite)
+- [Vercel — limites de funções](https://vercel.com/docs/functions/limitations)
