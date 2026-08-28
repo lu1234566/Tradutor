@@ -3,9 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { TextArea } from "../ui/TextArea";
 import { Button } from "../ui/Button";
 import { 
-  ArrowRightLeft, 
   Copy, 
-  Trash2, 
   Sparkles, 
   AlertCircle, 
   Columns, 
@@ -16,41 +14,39 @@ import {
   Save,
   FolderOpen,
   Share2,
-  ChevronRight,
-  BookOpen,
-  FileText,
   FileUp,
   Type,
-  Edit2,
-  Download
+  Edit2
 } from "lucide-react";
-import { countCharacters, countWords, cn } from "@/src/utils";
+import { countWords, cn } from "@/src/utils";
 import { DocumentUpload } from "./DocumentUpload";
 import { DocumentTranslationConfig } from "./DocumentTranslationConfig";
 import { ResultViewer } from "./ResultViewer";
 import { TranslatorNotes } from "./TranslatorNotes";
 import { 
+  DocumentChunk,
   DocumentMetadata, 
-  ProcessingResult, 
-  TranslationScope 
+  ProcessingResult,
 } from "@/src/services/documentService";
 import { viewService, ViewPreferences } from "@/src/services/viewService";
 
 interface TranslationWorkspaceProps {
   originalText: string;
   translatedText: string;
+  translationOutdated?: boolean;
   detectedLanguage?: string;
   isTranslating: boolean;
   progressMessage?: string;
   translationProgress?: number;
   error: string | null;
   onOriginalTextChange: (text: string) => void;
-  onTranslate: (textOverride?: string) => void;
+  onTranslatedTextChange: (text: string) => void;
+  onTranslate: (textOverride?: string) => void | Promise<void>;
   onClear: () => void;
   onExampleClick: (text: string) => void;
   onSave: () => void;
   onOpenProjects: () => void;
-  onOpenExport: (entry?: any, project?: any, allEntries?: any[]) => void;
+  onOpenExport: () => void;
   onDocumentProcessed: (text: string, metadata: DocumentMetadata) => void;
   entryTitle: string;
   onEntryTitleChange: (title: string) => void;
@@ -60,20 +56,21 @@ interface TranslationWorkspaceProps {
   toneDetected?: string;
   showNotes: boolean;
   hasUnsavedChanges?: boolean;
-  currentEntry?: any;
   viewPrefs: ViewPreferences;
-  translationBlocks?: any[];
+  translationBlocks?: DocumentChunk[];
 }
 
 export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
   originalText,
   translatedText,
+  translationOutdated = false,
   detectedLanguage,
   isTranslating,
   progressMessage,
   translationProgress = 0,
   error,
   onOriginalTextChange,
+  onTranslatedTextChange,
   onTranslate,
   onClear,
   onExampleClick,
@@ -89,7 +86,6 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
   toneDetected,
   showNotes,
   hasUnsavedChanges,
-  currentEntry,
   viewPrefs,
   translationBlocks = []
 }) => {
@@ -103,6 +99,7 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
   const handleCopy = async () => {
     if (!translatedText) return;
     try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard indisponível");
       await navigator.clipboard.writeText(translatedText);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -139,6 +136,7 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
             <Edit2 className="h-4 w-4" />
           </div>
           <input 
+            aria-label="Título da tradução"
             type="text" 
             placeholder="Título do Projeto ou Capítulo..."
             value={entryTitle}
@@ -159,7 +157,7 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
           <div className="h-6 w-px bg-slate-100 mx-1" />
 
           <button
-            onClick={() => onOpenExport(currentEntry)}
+            onClick={onOpenExport}
             disabled={!translatedText && !originalText}
             className="flex items-center gap-2 px-4 py-2.5 text-[11px] font-bold text-slate-500 hover:text-brand-800 hover:bg-brand-50 rounded-xl transition-all disabled:opacity-30 uppercase tracking-wider"
           >
@@ -167,7 +165,7 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
             Exportar
           </button>
           
-          {translatedText && (
+          {(originalText || translatedText) && (
             <button
               onClick={onSave}
               className={cn(
@@ -279,9 +277,11 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
                 )}
               >
                 <TextArea
+                  aria-label="Texto original"
                   placeholder="Cole aqui o trecho original do livro, capítulo, diálogo ou narração..."
                   value={originalText}
                   onChange={(e) => onOriginalTextChange(e.target.value)}
+                  disabled={isTranslating}
                   className={cn(
                     "border-none shadow-none min-h-[300px] lg:min-h-[400px] bg-transparent",
                     densityClasses.text
@@ -331,12 +331,11 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
                   <DocumentTranslationConfig 
                     result={processingResult}
                     onBack={() => setInputMode("document")}
-                    onConfirm={(text, scope) => {
+                    onConfirm={(text) => {
                       onDocumentProcessed(text, processingResult.metadata);
                       setInputMode("manual");
                       setProcessingResult(null);
-                      // Auto-trigger translation after config with the specific text
-                      setTimeout(() => onTranslate(text), 100);
+                      void onTranslate(text);
                     }}
                     viewPrefs={viewPrefs}
                   />
@@ -352,7 +351,7 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
           viewMode === "compare" ? "lg:hidden" : "block"
         )}>
           <Button
-            onClick={onTranslate}
+            onClick={() => void onTranslate()}
             isLoading={isTranslating}
             disabled={!originalText.trim()}
             size="lg"
@@ -382,9 +381,11 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
               )}
             </div>
             {translatedText && !isTranslating && (
-              <div className="flex items-center gap-1.5 text-emerald-600">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span className="text-[10px] font-bold uppercase tracking-widest">Refinado</span>
+              <div className={cn("flex items-center gap-1.5", translationOutdated ? "text-amber-600" : "text-emerald-600")}>
+                {translationOutdated ? <AlertCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                <span className="text-[10px] font-bold uppercase tracking-widest">
+                  {translationOutdated ? "Origem ou ajustes alterados" : "Refinado"}
+                </span>
               </div>
             )}
           </div>
@@ -397,6 +398,7 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
               content={translatedText}
               isTranslating={isTranslating}
               viewPrefs={viewPrefs}
+              onChange={onTranslatedTextChange}
               className={cn(
                 "bg-transparent",
                 densityClasses.text
@@ -483,7 +485,7 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
       {viewMode === "compare" && (
         <div className="hidden lg:flex justify-center">
           <Button
-            onClick={onTranslate}
+            onClick={() => void onTranslate()}
             isLoading={isTranslating}
             disabled={!originalText.trim()}
             size="lg"
@@ -502,6 +504,7 @@ export const TranslationWorkspace: React.FC<TranslationWorkspaceProps> = ({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
+            role="alert"
             className="flex items-center gap-3 p-5 bg-red-50 text-red-700 rounded-2xl border border-red-100 shadow-sm"
           >
             <AlertCircle className="h-5 w-5 text-red-500 shrink-0" />

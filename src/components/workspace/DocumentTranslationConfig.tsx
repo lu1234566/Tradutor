@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, {useId, useState} from 'react';
 import { 
   FileText, 
   Layers, 
@@ -9,6 +9,7 @@ import {
   Info,
   AlertTriangle
 } from 'lucide-react';
+import type {LucideIcon} from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ProcessingResult, 
@@ -41,19 +42,26 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
     end: Math.min(5, result.metadata.pageCount || 1) 
   });
   const [selection, setSelection] = useState<string>("");
+  const pageControlId = useId();
+  const rangeStartId = useId();
+  const rangeEndId = useId();
+  const selectionId = useId();
   
   const totalPages = result.metadata.pageCount || 1;
   const isLargeDocument = result.text.length > 10000;
 
+  const selectedText = getDocumentTranslationScopeText(result, {mode, pageNumber, range, selection});
+
   const handleConfirm = () => {
     const scope: TranslationScope = { mode, pageNumber, range, selection };
-    const text = getDocumentTranslationScopeText(result, scope);
-    onConfirm(text, scope);
+    if (selectedText) onConfirm(selectedText, scope);
   };
 
-  const renderModeOption = (id: TranslationScopeMode, icon: React.ReactNode, title: string, desc: string) => (
+  const renderModeOption = (id: TranslationScopeMode, Icon: LucideIcon, title: string, desc: string) => (
     <button
+      type="button"
       onClick={() => setMode(id)}
+      aria-pressed={mode === id}
       className={cn(
         "flex items-start gap-3 rounded-2xl border-2 transition-all text-left",
         mode === id 
@@ -67,7 +75,7 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
         mode === id ? "bg-brand-500 text-white" : "bg-slate-100 text-slate-400",
         viewPrefs.density === 'compact' ? 'h-8 w-8' : 'h-10 w-10'
       )}>
-        {React.cloneElement(icon as React.ReactElement, { className: densityClasses.icon })}
+        <Icon className={densityClasses.icon} aria-hidden="true" />
       </div>
       <div>
         <h4 className={cn("font-bold text-slate-800", densityClasses.text)}>{title}</h4>
@@ -83,12 +91,14 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
     )}>
       {/* Header */}
       <div className={cn(
-        "bg-slate-50/50 border-bottom border-slate-100 flex items-center justify-between",
+        "bg-slate-50/50 border-b border-slate-100 flex items-center justify-between",
         viewPrefs.density === 'compact' ? 'p-4' : 'p-6'
       )}>
         <div className="flex items-center gap-4">
           <button 
+            type="button"
             onClick={onBack}
+            aria-label="Voltar para o envio de documento"
             className="p-2 hover:bg-slate-200 rounded-xl text-slate-500 transition-colors"
           >
             <ChevronLeft className={densityClasses.icon} />
@@ -130,25 +140,25 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
         <div className={cn("grid grid-cols-1 md:grid-cols-2 gap-3", viewPrefs.density === 'compact' ? 'mb-4' : 'mb-6')}>
           {renderModeOption(
             'full', 
-            <FileText />, 
+            FileText,
             "Documento Inteiro", 
             "Traduzir todo o conteúdo extraído do arquivo."
           )}
           {renderModeOption(
             'page', 
-            <Hash />, 
+            Hash,
             "Página Específica", 
             "Escolha uma única página para focar a tradução."
           )}
           {renderModeOption(
             'range', 
-            <Layers />, 
+            Layers,
             "Intervalo de Páginas", 
             "Defina um trecho contínuo de páginas (ex: 3 a 8)."
           )}
           {renderModeOption(
             'selection', 
-            <MousePointer2 />, 
+            MousePointer2,
             "Trecho Selecionado", 
             "Cole ou selecione um recorte específico do texto."
           )}
@@ -164,14 +174,15 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
               exit={{ opacity: 0, height: 0 }}
               className="space-y-4 pt-4 border-t border-slate-100"
             >
-              <label className={cn("font-bold text-slate-500 uppercase tracking-widest", densityClasses.label)}>Número da Página</label>
+              <label htmlFor={pageControlId} className={cn("font-bold text-slate-500 uppercase tracking-widest", densityClasses.label)}>Número da Página</label>
               <div className="flex items-center gap-4">
                 <input 
+                  id={pageControlId}
                   type="range" 
                   min="1" 
                   max={totalPages} 
                   value={pageNumber}
-                  onChange={(e) => setPageNumber(parseInt(e.target.value))}
+                  onChange={(e) => setPageNumber(clampPage(Number(e.target.value), totalPages))}
                   className="flex-1 accent-brand-500"
                 />
                 <div className={cn("bg-slate-100 rounded-xl flex items-center justify-center font-bold text-slate-800", viewPrefs.density === 'compact' ? 'w-12 h-8' : 'w-16 h-10')}>
@@ -190,31 +201,39 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
               className="space-y-4 pt-4 border-t border-slate-100"
             >
               <div className="flex items-center justify-between">
-                <label className={cn("font-bold text-slate-500 uppercase tracking-widest", densityClasses.label)}>Intervalo de Páginas</label>
+                <span className={cn("font-bold text-slate-500 uppercase tracking-widest", densityClasses.label)}>Intervalo de Páginas</span>
                 <span className={cn("font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded", densityClasses.label)}>
                   {range.end - range.start + 1} páginas selecionadas
                 </span>
               </div>
               <div className="flex items-center gap-4">
                 <div className="flex-1 space-y-2">
-                  <span className={densityClasses.label}>De:</span>
+                  <label htmlFor={rangeStartId} className={densityClasses.label}>De:</label>
                   <input 
+                    id={rangeStartId}
                     type="number" 
                     min="1" 
                     max={range.end} 
                     value={range.start}
-                    onChange={(e) => setRange({ ...range, start: Math.max(1, parseInt(e.target.value)) })}
+                    onChange={(e) => setRange((current) => ({
+                      ...current,
+                      start: Math.min(current.end, clampPage(Number(e.target.value), totalPages)),
+                    }))}
                     className="w-full h-10 bg-slate-50 border border-slate-100 rounded-xl px-3 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-none"
                   />
                 </div>
                 <div className="flex-1 space-y-2">
-                  <span className={densityClasses.label}>Até:</span>
+                  <label htmlFor={rangeEndId} className={densityClasses.label}>Até:</label>
                   <input 
+                    id={rangeEndId}
                     type="number" 
                     min={range.start} 
                     max={totalPages} 
                     value={range.end}
-                    onChange={(e) => setRange({ ...range, end: Math.min(totalPages, parseInt(e.target.value)) })}
+                    onChange={(e) => setRange((current) => ({
+                      ...current,
+                      end: Math.max(current.start, clampPage(Number(e.target.value), totalPages)),
+                    }))}
                     className="w-full h-10 bg-slate-50 border border-slate-100 rounded-xl px-3 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-none"
                   />
                 </div>
@@ -230,8 +249,9 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
               exit={{ opacity: 0, height: 0 }}
               className="space-y-4 pt-4 border-t border-slate-100"
             >
-              <label className={cn("font-bold text-slate-500 uppercase tracking-widest", densityClasses.label)}>Trecho Específico</label>
+              <label htmlFor={selectionId} className={cn("font-bold text-slate-500 uppercase tracking-widest", densityClasses.label)}>Trecho Específico</label>
               <textarea 
+                id={selectionId}
                 placeholder="Cole aqui o trecho que deseja traduzir..."
                 value={selection}
                 onChange={(e) => setSelection(e.target.value)}
@@ -244,8 +264,9 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
         {/* Action Button */}
         <div className="pt-6 border-t border-slate-100">
           <button
+            type="button"
             onClick={handleConfirm}
-            disabled={mode === 'selection' && !selection.trim()}
+            disabled={!selectedText}
             className={cn(
               "w-full bg-brand-600 text-white rounded-2xl font-bold flex items-center justify-center gap-3 hover:bg-brand-700 transition-all shadow-lg shadow-brand-100 disabled:opacity-50 disabled:cursor-not-allowed",
               viewPrefs.density === 'compact' ? 'h-12 text-xs' : 'h-14 text-sm'
@@ -263,3 +284,8 @@ export const DocumentTranslationConfig: React.FC<DocumentTranslationConfigProps>
     </div>
   );
 };
+
+function clampPage(value: number, totalPages: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(totalPages, Math.max(1, Math.trunc(value)));
+}

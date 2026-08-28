@@ -1,23 +1,23 @@
 import React from "react";
 import { Select } from "../ui/Select";
 import { Toggle } from "../ui/Toggle";
-import { Settings2, Globe, PenTool, Sparkles, RotateCcw, Clock, Plus, FolderOpen } from "lucide-react";
+import { Settings2, Globe, PenTool, Sparkles, RotateCcw, Clock, FolderOpen } from "lucide-react";
 import { motion } from "motion/react";
-import { ViewPreferences, viewService } from "@/src/services/viewService";
+import type {ViewPreferences} from "@/src/services/viewService";
 import { cn } from "@/src/utils";
 import { TranslationEntry } from "@/src/services/storageService";
+import {
+  CULTURAL_ADAPTATION_LEVELS,
+  LANGUAGE_OPTIONS,
+  TRANSLATION_MODES,
+  TRANSLATION_TONES,
+  getLanguageLabel,
+} from "@/src/services/geminiService";
+import type {TranslationSettings} from "@/src/services/geminiService";
 
 interface SidebarProps {
-  settings: {
-    sourceLanguage: string;
-    targetLanguage: string;
-    mode: string;
-    tone: string;
-    culturalAdaptation: string;
-    preserveNames: boolean;
-    showNotes: boolean;
-  };
-  onSettingsChange: (key: string, value: any) => void;
+  settings: TranslationSettings;
+  onSettingsChange: <Key extends keyof TranslationSettings>(key: Key, value: TranslationSettings[Key]) => void;
   onResetSettings?: () => void;
   recentEntries: TranslationEntry[];
   onLoadEntry: (entry: TranslationEntry) => void;
@@ -36,7 +36,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   className,
   viewPrefs
 }) => {
-  const densityClasses = viewService.getDensityClasses(viewPrefs.density);
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -73,6 +72,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">Recentes</h3>
           </div>
           <button 
+            type="button"
             onClick={onOpenProjects}
             className="text-[10px] font-bold text-brand-600 hover:text-brand-800 uppercase tracking-[0.1em] transition-colors"
           >
@@ -92,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {entry.title || "Sem título"}
                 </span>
                 <span className="text-[10px] text-slate-400 group-hover:text-brand-500 mt-1 font-mono">
-                  {entry.sourceLanguage} → {entry.targetLanguage}
+                  {getLanguageLabel(entry.sourceLanguage)} → {getLanguageLabel(entry.targetLanguage)}
                 </span>
               </button>
             ))
@@ -121,6 +121,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
         {onResetSettings && (
           <motion.button 
+            type="button"
             whileHover={{ rotate: -90, scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={onResetSettings}
@@ -151,34 +152,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Select
               label="Origem"
               value={settings.sourceLanguage}
-              onChange={(e) => onSettingsChange("sourceLanguage", e.target.value)}
+              onChange={(e) => onSettingsChange("sourceLanguage", e.target.value as TranslationSettings["sourceLanguage"])}
               className={viewPrefs.density === 'compact' ? "py-1.5 text-xs" : ""}
             >
               <option value="auto">Detectar automaticamente</option>
-              <option value="Português (Brasil)">Português (Brasil)</option>
-              <option value="English">English</option>
-              <option value="Español">Español</option>
-              <option value="Français">Français</option>
-              <option value="Italiano">Italiano</option>
-              <option value="Deutsch">Deutsch</option>
-              <option value="Japanese">Japanese</option>
-              <option value="Korean">Korean</option>
+              {LANGUAGE_OPTIONS.map((language) => (
+                <option key={language.value} value={language.value}>{language.label}</option>
+              ))}
             </Select>
 
             <Select
               label="Destino"
               value={settings.targetLanguage}
-              onChange={(e) => onSettingsChange("targetLanguage", e.target.value)}
+              onChange={(e) => onSettingsChange("targetLanguage", e.target.value as TranslationSettings["targetLanguage"])}
               className={viewPrefs.density === 'compact' ? "py-1.5 text-xs" : ""}
             >
-              <option value="Português (Brasil)">Português (Brasil)</option>
-              <option value="English">English</option>
-              <option value="Español">Español</option>
-              <option value="Français">Français</option>
-              <option value="Italiano">Italiano</option>
-              <option value="Deutsch">Deutsch</option>
-              <option value="Japanese">Japanese</option>
-              <option value="Korean">Korean</option>
+              {LANGUAGE_OPTIONS.map((language) => (
+                <option key={language.value} value={language.value}>{language.label}</option>
+              ))}
             </Select>
           </div>
         </motion.div>
@@ -195,12 +186,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Select
                 label="Modo de Tradução"
                 value={settings.mode}
-                onChange={(e) => onSettingsChange("mode", e.target.value)}
+                onChange={(e) => onSettingsChange("mode", e.target.value as TranslationSettings["mode"])}
                 className={viewPrefs.density === 'compact' ? "py-1.5 text-xs" : ""}
               >
-                <option value="Literal">Literal</option>
-                <option value="Equilibrado">Equilibrado</option>
-                <option value="Literário Adaptado">Literário Adaptado</option>
+                {TRANSLATION_MODES.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
               </Select>
               {viewPrefs.density !== 'compact' && (
                 <p className="text-[10px] text-slate-400 italic px-2 font-serif">
@@ -214,26 +203,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Select
               label="Tom Narrativo"
               value={settings.tone}
-              onChange={(e) => onSettingsChange("tone", e.target.value)}
+              onChange={(e) => onSettingsChange("tone", e.target.value as TranslationSettings["tone"])}
               className={viewPrefs.density === 'compact' ? "py-1.5 text-xs" : ""}
             >
-              <option value="Neutro">Neutro</option>
-              <option value="Formal">Formal</option>
-              <option value="Coloquial">Coloquial</option>
-              <option value="Poético">Poético</option>
-              <option value="Juvenil">Juvenil</option>
-              <option value="Narrativo">Narrativo</option>
+              {TRANSLATION_TONES.map((tone) => <option key={tone} value={tone}>{tone}</option>)}
             </Select>
 
             <Select
               label="Adaptação Cultural"
               value={settings.culturalAdaptation}
-              onChange={(e) => onSettingsChange("culturalAdaptation", e.target.value)}
+              onChange={(e) => onSettingsChange("culturalAdaptation", e.target.value as TranslationSettings["culturalAdaptation"])}
               className={viewPrefs.density === 'compact' ? "py-1.5 text-xs" : ""}
             >
-              <option value="Mínima">Mínima</option>
-              <option value="Moderada">Moderada</option>
-              <option value="Alta">Alta</option>
+              {CULTURAL_ADAPTATION_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
             </Select>
           </div>
         </motion.div>

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, User, Bot, AlertCircle, MessageSquare } from "lucide-react";
+import {Send, User, Bot, MessageSquare} from "lucide-react";
 import { cn } from "@/src/utils";
-import { ChatMessage } from "@/src/services/geminiService";
+import type {ChatMessage} from "@/src/services/geminiService";
 import { motion, AnimatePresence } from "motion/react";
 import { viewService, ViewPreferences } from "@/src/services/viewService";
 
@@ -58,6 +58,8 @@ export const ChatTab: React.FC<ChatTabProps> = ({
       {/* Chat History */}
       <div 
         ref={scrollRef}
+        aria-live="polite"
+        aria-label="Histórico da conversa"
         className={cn(
           "flex-1 overflow-y-auto flex flex-col scroll-smooth",
           viewPrefs.density === 'compact' ? 'p-3 gap-3' : viewPrefs.density === 'reading' ? 'p-10 gap-10' : 'p-6 md:p-8 gap-8'
@@ -176,6 +178,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
             >
               {suggestions.map((s) => (
                 <button
+                  type="button"
                   key={s}
                   onClick={() => onSuggestionClick(s)}
                   className={cn(
@@ -192,7 +195,9 @@ export const ChatTab: React.FC<ChatTabProps> = ({
 
         <form onSubmit={handleSubmit} className="relative group">
           <input
+            aria-label="Mensagem para o assistente de tradução"
             type="text"
+            maxLength={4000}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={hasTranslation ? "Pergunte sobre a tradução..." : "Gere uma tradução primeiro..."}
@@ -212,7 +217,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
               viewPrefs.density === 'compact' ? 'h-8 w-8' : 'h-10 w-10'
             )}
           >
-            <Send className={densityClasses.icon} />
+            <Send aria-hidden="true" className={densityClasses.icon} />
           </motion.button>
         </form>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, {useEffect, useId, useState} from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Sparkles, MessageSquare, FolderOpen, Share2, X, ChevronRight, BookOpen } from "lucide-react";
 import { Button } from "../ui/Button";
@@ -36,6 +36,18 @@ const steps = [
 
 export const Onboarding: React.FC<OnboardingProps> = ({ onClose }) => {
   const [currentStep, setCurrentStep] = useState(0);
+  const titleId = useId();
+  const step = steps[currentStep] ?? steps[0];
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  if (!step) return null;
 
   const handleNext = () => {
     if (currentStep < steps.length - 1) {
@@ -47,13 +59,18 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onClose }) => {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md">
-      <motion.div 
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         className="relative w-full max-w-lg bg-white rounded-[2rem] shadow-2xl overflow-hidden"
       >
         <button 
+          type="button"
           onClick={onClose}
+          aria-label="Fechar apresentação"
           className="absolute top-6 right-6 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all z-10"
         >
           <X className="h-5 w-5" />
@@ -67,9 +84,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onClose }) => {
                 initial={{ opacity: 0, scale: 0.5, rotate: -10 }}
                 animate={{ opacity: 1, scale: 1, rotate: 0 }}
                 exit={{ opacity: 0, scale: 0.5, rotate: 10 }}
-                className={`h-20 w-20 ${steps[currentStep].color} rounded-3xl flex items-center justify-center text-white shadow-xl mb-8`}
+                className={`h-20 w-20 ${step.color} rounded-3xl flex items-center justify-center text-white shadow-xl mb-8`}
               >
-                {React.createElement(steps[currentStep].icon, { className: "h-10 w-10" })}
+                {React.createElement(step.icon, { className: "h-10 w-10", "aria-hidden": true })}
               </motion.div>
             </AnimatePresence>
 
@@ -81,11 +98,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onClose }) => {
                 exit={{ opacity: 0, y: -10 }}
                 className="space-y-4"
               >
-                <h2 className="text-2xl font-serif font-bold text-slate-800 tracking-tight">
-                  {steps[currentStep].title}
+                <h2 id={titleId} className="text-2xl font-serif font-bold text-slate-800 tracking-tight">
+                  {step.title}
                 </h2>
                 <p className="text-slate-500 leading-relaxed">
-                  {steps[currentStep].description}
+                  {step.description}
                 </p>
               </motion.div>
             </AnimatePresence>
@@ -123,7 +140,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onClose }) => {
         <div className="bg-slate-50 p-4 flex items-center justify-center gap-2 border-t border-slate-100">
           <BookOpen className="h-4 w-4 text-slate-400" />
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">
-            Tradutor Literário Contextual v1.0
+            Tradutor Literário Contextual v1.1
           </span>
         </div>
       </motion.div>

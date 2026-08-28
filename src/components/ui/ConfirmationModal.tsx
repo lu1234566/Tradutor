@@ -1,4 +1,4 @@
-import React from "react";
+import React, {useEffect, useId, useRef} from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { viewService, ViewPreferences } from "@/src/services/viewService";
 import { cn } from "@/src/utils";
@@ -29,12 +29,39 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   viewPrefs
 }) => {
   const densityClasses = viewService.getDensityClasses(viewPrefs.density);
+  const titleId = useId();
+  const messageId = useId();
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    cancelButtonRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [isOpen, onClose]);
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div id="confirmation-modal-overlay" className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div
+          id="confirmation-modal-overlay"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) onClose();
+          }}
+        >
           <motion.div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={messageId}
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -58,19 +85,21 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                   <AlertCircle className={densityClasses.icon} />
                 </div>
                 <button 
+                  type="button"
                   onClick={onClose}
+                  aria-label="Fechar confirmação"
                   className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400"
                 >
                   <X className={densityClasses.icon} />
                 </button>
               </div>
 
-              <h3 className={cn(
+              <h3 id={titleId} className={cn(
                 "font-serif font-bold text-slate-800",
                 densityClasses.heading,
                 viewPrefs.density === 'compact' ? 'mb-1' : 'mb-2'
               )}>{title}</h3>
-              <p className={cn(
+              <p id={messageId} className={cn(
                 "text-slate-500 leading-relaxed",
                 densityClasses.text,
                 viewPrefs.density === 'compact' ? 'mb-4' : 'mb-8'
@@ -78,6 +107,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
               <div className="flex flex-col sm:flex-row gap-3">
                 <Button
+                  ref={cancelButtonRef}
                   variant="secondary"
                   size={viewPrefs.density === 'compact' ? 'sm' : 'md'}
                   onClick={onClose}
