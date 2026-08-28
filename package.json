@@ -58,5 +58,10 @@
     "vite": {
       "nanoid": "^5.1.16"
     }
+  },
+  "allowScripts": {
+    "core-js": false,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true
   }
 }
