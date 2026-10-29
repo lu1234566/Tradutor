@@ -46,8 +46,12 @@ const STORAGE_KEYS = {
 class StorageService {
   // Projects
   listProjects(): Project[] {
-    const data = localStorage.getItem(STORAGE_KEYS.PROJECTS);
-    return data ? JSON.parse(data) : [];
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.PROJECTS);
+      return data ? JSON.parse(data) : [];
+    } catch {
+      return [];
+    }
   }
 
   getProject(id: string): Project | undefined {
@@ -97,8 +101,12 @@ class StorageService {
 
   // Entries
   listAllEntries(): TranslationEntry[] {
-    const data = localStorage.getItem(STORAGE_KEYS.ENTRIES);
-    return data ? JSON.parse(data) : [];
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.ENTRIES);
+      return data ? JSON.parse(data) : [];
+    } catch {
+      return [];
+    }
   }
 
   listEntriesByProject(projectId: string): TranslationEntry[] {

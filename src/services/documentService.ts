@@ -122,6 +122,15 @@ export const validateUploadedFile = (file: File): { valid: boolean; error?: stri
  * Gera mensagens elegantes para o fluxo de documentos.
  */
 export const showDocumentWorkflowMessage = (type: 'no-text' | 'limit-exceeded' | 'partial-failure' | 'download-error', context?: any): string => {
+  const errorMsg = context?.errorMsg || "";
+  
+  // Repassa erros específicos do serviço Gemini se presentes
+  if (errorMsg.includes("AUTH_ERROR")) return errorMsg.replace("AUTH_ERROR: ", "");
+  if (errorMsg.includes("QUOTA_ERROR")) return errorMsg.replace("QUOTA_ERROR: ", "");
+  if (errorMsg.includes("CONFIG_ERROR")) return errorMsg.replace("CONFIG_ERROR: ", "");
+  if (errorMsg.includes("SAFETY_ERROR")) return errorMsg.replace("SAFETY_ERROR: ", "");
+  if (errorMsg.includes("TECH_ERROR")) return errorMsg.replace("TECH_ERROR: ", "");
+
   switch (type) {
     case 'no-text':
       return "Este PDF parece não conter texto selecionável. No momento, a leitura funciona melhor com PDFs que possuem texto embutido (não apenas imagens escaneadas).";
@@ -152,10 +161,12 @@ export const buildDocumentProgressState = (current: number, total: number, step:
  * Gerencia falhas de tradução documental.
  */
 export const handleDocumentTranslationFailure = (error: any, context: { index: number; total: number }) => {
-  console.error(`Falha no bloco ${context.index + 1}/${context.total}:`, error);
+  const errorMsg = error instanceof Error ? error.message : String(error);
+  console.error(`Falha no bloco ${context.index + 1}/${context.total}:`, errorMsg);
+  
   return {
     error: true,
-    message: showDocumentWorkflowMessage('partial-failure', context),
+    message: showDocumentWorkflowMessage('partial-failure', { ...context, errorMsg }),
     retryable: true
   };
 };
